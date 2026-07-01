@@ -21,6 +21,12 @@
       "nav": "流式FC",
       "title": "Claude 中转流式输出与 Function Calling 实战 | KingFlow",
       "desc": "Claude 中转流式输出与 Function Calling 实战。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。"
+    },
+    {
+      "slug": "claude-long-context-proxy",
+      "nav": "长上下文",
+      "title": "长上下文任务用 Claude 中转：省钱与超时经验 | KingFlow",
+      "desc": "长上下文任务用 Claude 中转：省钱与超时经验。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。"
     }
   ]
 }

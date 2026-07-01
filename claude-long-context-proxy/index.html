@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长上下文任务用 Claude 中转：省钱与超时经验 | KingFlow</title>
+<meta name="description" content="长上下文任务用 Claude 中转：省钱与超时经验。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。">
+<link rel="canonical" href="https://XintongLuo-3kd.github.io/claude-long-context-proxy/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="长上下文任务用 Claude 中转：省钱与超时经验 | KingFlow">
+<meta property="og:description" content="长上下文任务用 Claude 中转：省钱与超时经验。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。">
+<meta property="og:url" content="https://XintongLuo-3kd.github.io/claude-long-context-proxy/">
+<meta property="og:site_name" content="KingFlow">
+<meta property="og:image" content="https://www.kingflow.ai/logo.png">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">King<span>Flow</span></a>
+  <nav class="topnav"><a href="/">首页</a>
+<a href="/opencat-mobile-claude-proxy/">手机接入</a>
+<a href="/claude-streaming-function-proxy/">流式FC</a>
+<a href="/claude-long-context-proxy/" class="active">长上下文</a></nav>
+  <a class="cta" href="https://www.kingflow.ai" rel="noopener">前往官网 →</a>
+</header>
+<main>
+<article class="post">
+<h1>长上下文任务用 Claude 中转：省钱与超时经验</h1>
+<div align="center">
+<h3>KingFlow · 国内直连 AI API 中转</h3>
+<a href="https://www.kingflow.ai"><img src="https://img.shields.io/badge/官网-www.kingflow.ai-FF6B35" alt="KingFlow"></a>
+</div>
+
+<p>写这篇是想把我这大半年折腾长上下文任务攒下来的经验倒一倒。所谓长上下文，就是那种一次要塞几万甚至十几万 token 进去的活儿——整份产品需求文档丢进去让它做分析、把一个仓库的核心代码一股脑喂进去让它读懂再改、或者一段跑了几十轮的长对话还要接着聊。这类任务跟"写个正则""改个函数"完全是两码事，坑也集中在两个字上：烧钱、超时。下面按我踩坑的顺序讲。</p>
+<h2>一、长上下文为什么又烧钱又容易超时</h2>
+<p>先说烧钱。长上下文任务的输入 token 通常是输出的几十倍甚至上百倍。你让模型分析一份三万字的文档，它回你两千字，可这三万字的输入是要按输入价计费的，而且每一轮对话如果都把完整历史重新塞一遍，成本是线性往上叠的。我最早不懂事，做一个整仓代码审查，来回聊了二十多轮，每轮都把整个上下文重发，一晚上的账单看得我肉疼——绝大部分钱花在了反复传输同一批前缀上。</p>
+<p>再说超时。长输入意味着模型要先"读"完这一大坨内容才开始吐第一个字，首字延迟（TTFT）天然就长。如果你的网络链路本身还不稳，中间再走个不靠谱的代理，那首字还没出来连接就先断了。我用机场代理直连官方那阵子，长任务的失败率高得离谱：高频长连接挂个三五分钟就被识别，接连 403、429，一份长文档分析跑一半掉线，前面烧的 token 全打水漂，还得从头再来。</p>
+<p>这两个问题叠在一起就很致命：越是长的任务越贵，越贵的任务越怕跑一半失败，失败一次的沉没成本又特别高。</p>
+<h2>二、中转怎么帮上忙</h2>
+<p>后来我转到 KingFlow 这类走官方协议的中转上，长上下文这块的体验改善主要来自两点。</p>
+<p><strong>一是国内直连、延迟稳。</strong> 我自己这边实测，国内节点的首字延迟一般在一两秒到三秒这个区间，不用再自己挂代理去绕。对比之前走境外链路那种动辄几十秒的 TTFT，长任务的心理压力小了很多——首字来得快，你就知道这条连接是活的，不至于干等着不知道断没断。链路稳，长任务跑到一半掉线的情况也明显少了。</p>
+<p><strong>二是 Prompt Cache 对长前缀的省钱效果。</strong> 这个是长上下文任务的关键。Claude 的官方协议支持 <code>cache_control</code>，你把那份大文档、那批仓库代码作为一个稳定的前缀标记上缓存，第一次请求正常计费并写入缓存，之后只要前缀不变，命中缓存的那部分 token 就按缓存读取的价格算，比原价便宜一大截。KingFlow 是完整透传这个能力的：带 <code>cache_control</code> 连发两次，第二次看返回的 <code>usage.cache_read_input_tokens</code> 是非零的，就说明缓存真命中了。对于输入远大于输出的长上下文场景，这一项省下来的成本通常相当可观，能砍掉很大一块（具体比例看你前缀复用得好不好，我这边多轮长对话省下来的量是很明显的）。</p>
+<p>配置上也没什么门槛，Claude 客户端就是把 <code>ANTHROPIC_BASE_URL</code> 指到 <code>https://www.kingflow.ai</code>、<code>ANTHROPIC_AUTH_TOKEN</code> 填上你的 Key，模型该用哪个用哪个，一个 Key 全模型都能路由。</p>
+<h2>三、防超时配置（重点）</h2>
+<p>长任务超时，很多时候不是服务端的问题，是你客户端自己的超时值设得太保守，默认几十秒的超时对付不了一个要读十几万 token 的请求。几个必须调的地方：</p>
+<p><strong>Claude Code 用户</strong>，把环境变量 <code>API_TIMEOUT_MS</code> 调大。默认值应付短任务够用，但长上下文任务我一般直接拉到几分钟：</p>
+<pre><code class="language-bash">export API_TIMEOUT_MS=600000   # 10 分钟，按你任务长短调
+export ANTHROPIC_BASE_URL=https://www.kingflow.ai
+export ANTHROPIC_AUTH_TOKEN=你的Key
+</code></pre>
+<p><strong>自己写 HTTP 客户端调 API 的</strong>，把请求超时和读取超时都放宽，别用库的默认值。以 Python 的 requests 为例：</p>
+<pre><code class="language-python">import requests
+
+resp = requests.post(
+    &quot;https://www.kingflow.ai/v1/messages&quot;,
+    headers={
+        &quot;x-api-key&quot;: &quot;你的Key&quot;,
+        &quot;anthropic-version&quot;: &quot;2023-06-01&quot;,
+        &quot;content-type&quot;: &quot;application/json&quot;,
+    },
+    json={
+        &quot;model&quot;: &quot;claude-sonnet-4-6&quot;,
+        &quot;max_tokens&quot;: 4096,
+        &quot;messages&quot;: [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;……长上下文……&quot;}],
+    },
+    timeout=(10, 600),   # (连接超时, 读取超时)：读取放到 10 分钟
+)
+</code></pre>
+<p><strong>另外强烈建议长任务开流式输出。</strong> 流式下第一个 chunk 一到，连接就算"活着"，你的客户端和中间链路都不会因为长时间没数据而误判断连。非流式请求等在那儿几分钟没任何字节返回，很容易被某一层网络设备当成死连接掐掉。开了 <code>stream: true</code> 之后这类"假超时"基本消失。</p>
+<h2>四、省钱的几个实操习惯</h2>
+<p><strong>1. 稳定前缀，最大化缓存复用。</strong> 把不变的大块内容（文档、代码、system prompt）固定放在消息开头并打上缓存标记，变化的部分（你这轮的具体提问）放在后面。前缀一旦稳定，后续每轮都能吃到缓存读取的低价。反过来，如果你每轮都在前缀里改点东西，缓存就失效了，等于白配。</p>
+<p><strong>2. 别每轮都重塞全部历史。</strong> 长对话跑久了，历史会越滚越大。我的做法是定期把前面几轮压缩成一段摘要，用摘要替代原始长历史，只保留最近几轮的原文。这样既控制了输入 token，又不至于把上文全丢了。</p>
+<p><strong>3. 分级处理：先 haiku 预处理，再 opus 精读。</strong> 这招在超长文档上特别省。比如一份很长的资料，我先用 <code>claude-haiku-4-5</code> 做粗筛、抽要点、定位到相关章节，把范围缩小之后，再把这一小部分交给 <code>claude-opus-4-8</code> 做深度分析。用便宜的模型干"读一遍找重点"的粗活，把贵的旗舰模型的算力留给真正需要精读的部分，整体成本能压下来不少。KingFlow 一个 Key 就能在这几个模型间随便切，改个 <code>model</code> 参数的事，不用维护多套 Key。</p>
+<p><strong>4. 顺手看后台对账。</strong> 长任务花钱快，我习惯定期去后台翻调用明细和 token 用量，看看缓存命中率、哪个模型花得多，用量透明才好优化，也不至于对不上账。</p>
+<h2>五、模型怎么选</h2>
+<p>就长上下文这个场景，我的经验是：</p>
+<ul>
+<li><strong><code>claude-sonnet-4-6</code></strong> 是我的默认。长文档分析、整仓代码通读这类"量大但不需要顶级推理"的活儿，它性价比最好，速度也快。</li>
+<li><strong><code>claude-opus-4-8</code></strong> 留给硬骨头。跨多文件的大重构、需要严密推理的复杂分析，才上旗舰，读得更透、改得更稳。</li>
+<li><strong><code>claude-haiku-4-5</code></strong> 当预处理的"前锋"，如上一节所说，负责粗筛和定位，把成本降下来。</li>
+</ul>
+<p>真正长又难的任务，就是 haiku 先过一遍缩小范围、sonnet 或 opus 精读收尾这套组合拳，比全程 opus 硬刚划算得多。</p>
+<h2>FAQ</h2>
+<p><strong>Q1：Prompt Cache 到底怎么确认真的命中了？</strong>
+带 <code>cache_control</code> 标记同一个长前缀连发两次请求，看第二次返回里的 <code>usage.cache_read_input_tokens</code>，非零就是命中了。命中之后这部分按缓存读取价计费，比首次便宜很多。前缀有任何改动缓存都会失效，所以要保持前缀稳定。</p>
+<p><strong>Q2：长任务老是超时，是中转的问题吗？</strong>
+多数情况是客户端超时值太小。先把 <code>API_TIMEOUT_MS</code>（Claude Code）或 HTTP 客户端的读取超时调到几分钟，再开流式输出。走国内直连的链路首字一般一两秒就到，如果首字很快但整体等很久，那就是任务本身长，把超时放宽即可。</p>
+<p><strong>Q3：十几万 token 的超长上下文，用哪个模型？</strong>
+量大不太烧脑的用 <code>claude-sonnet-4-6</code>；需要深度推理或大重构的用 <code>claude-opus-4-8</code>。更省的玩法是先用 <code>claude-haiku-4-5</code> 预处理缩小范围，再交给 sonnet/opus 精读。</p>
+<p><strong>Q4：换成中转之后原来的代码要大改吗？</strong>
+基本不用。Claude 生态改一行 <code>ANTHROPIC_BASE_URL</code> 指到 <code>https://www.kingflow.ai</code>、填上 <code>ANTHROPIC_AUTH_TOKEN</code> 就行；OpenAI/Codex 兼容的话把 base_url 指到 <code>https://www.kingflow.ai/v1</code>、填 <code>OPENAI_API_KEY</code>。一个 Key 多模型，切模型改 <code>model</code> 参数即可。</p>
+</article>
+</main>
+<footer class="site-footer">
+  <p><strong>KingFlow</strong> · 国内直连、稳定低延迟的 Claude / GPT API 中转平台</p>
+  <p>官网：<a href="https://www.kingflow.ai" rel="noopener">www.kingflow.ai</a> ｜ 支持 Claude Code · OpenAI Codex · 全系 Claude / GPT 模型</p>
+  <p class="muted">© 2026 KingFlow. 本站为 KingFlow 中转方案与配置教程合集。</p>
+</footer>
+</body>
+</html>
