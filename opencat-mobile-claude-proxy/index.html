@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手机上用 Claude：OpenCat 接入中转 API 教程 | KingFlow</title>
+<meta name="description" content="手机上用 Claude：OpenCat 接入中转 API 教程。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。">
+<link rel="canonical" href="https://XintongLuo-3kd.github.io/opencat-mobile-claude-proxy/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="手机上用 Claude：OpenCat 接入中转 API 教程 | KingFlow">
+<meta property="og:description" content="手机上用 Claude：OpenCat 接入中转 API 教程。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。">
+<meta property="og:url" content="https://XintongLuo-3kd.github.io/opencat-mobile-claude-proxy/">
+<meta property="og:site_name" content="KingFlow">
+<meta property="og:image" content="https://www.kingflow.ai/logo.png">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">King<span>Flow</span></a>
+  <nav class="topnav"><a href="/">首页</a>
+<a href="/opencat-mobile-claude-proxy/" class="active">手机接入</a></nav>
+  <a class="cta" href="https://www.kingflow.ai" rel="noopener">前往官网 →</a>
+</header>
+<main>
+<article class="post">
+<h1>手机上用 Claude：OpenCat 接入中转 API 教程</h1>
+<div align="center">
+<h3>KingFlow · 国内直连 AI API 中转</h3>
+<a href="https://www.kingflow.ai"><img src="https://img.shields.io/badge/官网-www.kingflow.ai-FF6B35" alt="KingFlow"></a>
+</div>
+
+<p>写代码在电脑上，但灵感和琐事往往发生在通勤地铁、排队买咖啡、躺床上刷手机的时候。我想随手问 Claude 一句"这段报错什么意思""帮我把这条消息润色成商务口吻"，结果掏出手机发现——官方 App 又转圈了。折腾了小半年，我现在的方案是：iPhone/iPad/Mac 上装 OpenCat，接一个国内能直连的中转 API，模型直接跑 Claude。这篇就把配置流程完整写一遍，纯移动端视角，跟着填就能用。</p>
+<h2>一、手机想随时用 Claude，卡在哪</h2>
+<p>先说清楚痛点，不然你不知道为什么要绕这一圈。</p>
+<p><strong>官方 App 在国内很不稳。</strong> 时好时坏是常态，经常点开就一直加载、发消息半天没回应，或者干脆提示地区不可用。想挂代理？手机上挂全局代理既费电又影响别的 App，地铁里信号一抖就断线重连。</p>
+<p><strong>支付这关更难受。</strong> 官方订阅要海外信用卡，我拿国内的卡试过好几次，BIN 直接被拒；就算侥幸绑上，也有账号被风控、莫名冻结甚至封号退费的风险。为了在手机上问几句话，搭一套海外卡+代理的环境，性价比实在太低。</p>
+<p><strong>移动端还特别在意"省"。</strong> 手机流量、电量、耐心都有限，你不会想在地铁里等一个响应慢吞吞、还时不时超时的服务。</p>
+<p>解决思路很简单：不动官方那套，改用一个走标准协议、国内节点直连的中转，把它填进 OpenCat 这类支持自定义 API 的客户端。手机端不用挂代理、不用海外卡，打开就能聊。</p>
+<h2>二、用 OpenCat 配中转（核心步骤）</h2>
+<p>OpenCat 是一款 iOS/iPadOS/Mac 都有的原生客户端，界面干净、支持自定义 API 服务商，是移动端接中转最省心的选择之一。下面以接入 KingFlow 为例。</p>
+<p><strong>准备工作：拿一个 API Key。</strong> 去 https://www.kingflow.ai 注册，后台创建一个 API Key，复制备用。新人一般注册就送一点额度，可以先测后充，不用一上来就付钱。</p>
+<p><strong>开始配置，跟着走：</strong></p>
+<ol>
+<li>App Store 搜索并安装 <strong>OpenCat</strong>，打开。</li>
+<li>进入 <strong>设置 → API 设置 / 自定义 API</strong>（不同版本文案略有差异，找"自定义服务商 / Custom Provider"那一项）。</li>
+<li>服务商类型选 <strong>Anthropic 兼容</strong>（如果你的版本只有 OpenAI 兼容选项，也能用，见下一节说明）。</li>
+<li>关键三项这样填：
+   - <strong>接口地址 / Base URL</strong>：<code>https://www.kingflow.ai/v1</code>
+   - <strong>API Key</strong>：粘贴你刚复制的 Key
+   - <strong>模型 / Model</strong>：手动填 <code>claude-sonnet-4-6</code>（日常均衡首选），再加一个 <code>claude-haiku-4-5</code>（高频、低成本，手机端常用）</li>
+<li>保存，回到聊天界面，在顶部把当前模型切到 <code>claude-sonnet-4-6</code>。</li>
+<li>发一句"你好，用一句话介绍你自己"测试，秒回就是通了。</li>
+</ol>
+<p>如果你还想在手机上偶尔跑大重构或复杂长文，可以再加一个 <code>claude-opus-4-8</code>（旗舰款），临时切过去用完再切回来——这个在移动端属于"重活才动"的档位。</p>
+<p><strong>为什么是这三项？</strong> 中转的本质就是把请求转发到官方协议上，所以你只需要告诉客户端"往哪发（Base URL）、用谁的身份（Key）、要哪个模型（Model）"。OpenCat 剩下的聊天、历史、语音输入这些功能照常用，不受影响。</p>
+<p>一个小提醒：Base URL 结尾是不是要带 <code>/v1</code>，取决于客户端会不会自动补路径。OpenCat 这类填 <code>https://www.kingflow.ai/v1</code> 是稳的；如果测试时报 404，试着把 <code>/v1</code> 去掉或补上再存一次，二者取一。</p>
+<h2>三、其他移动客户端同理</h2>
+<p>不止 OpenCat，安卓和其他平台上一堆客户端也支持自定义 API，套路完全一样——找到"OpenAI 兼容 / 自定义接口地址"，填这三样：</p>
+<ul>
+<li><strong>接口地址</strong>：<code>https://www.kingflow.ai/v1</code></li>
+<li><strong>API Key</strong>：你的 Key</li>
+<li><strong>模型</strong>：<code>claude-sonnet-4-6</code> 或 <code>claude-haiku-4-5</code></li>
+</ul>
+<p>我在几个常见客户端里都这么配过：</p>
+<ul>
+<li><strong>ChatBox（有手机版）</strong>：设置里 API 提供方选 OpenAI 兼容，Base URL 和 Key 照填，模型手动加。</li>
+<li><strong>各类"自定义 OpenAI 接口"的安卓聊天 App</strong>：基本都有一个"API 域名 / 代理地址"输入框，填 <code>https://www.kingflow.ai/v1</code> 即可。</li>
+<li><strong>快捷指令 / 自动化玩法</strong>：iOS 的快捷指令也能用"获取 URL 内容"直接打这个端点，做一个"选中文字→润色"的快捷动作，非常适合手机随手用。</li>
+</ul>
+<p>只要客户端支持"OpenAI 兼容自定义地址"，理论上都能接。填之前记得看一下它默认会不会帮你拼 <code>/v1</code>，避免路径重复。</p>
+<h2>四、省钱又省电的小建议</h2>
+<p>手机端和电脑端的用法差别很大，几条实战经验：</p>
+<p><strong>日常多用 haiku。</strong> 手机上问的大多是短问题：解释报错、翻译一句、改条微信、查个语法。这类活儿 <code>claude-haiku-4-5</code> 又快又便宜，首字响应快、省电（响应越快屏幕亮的时间越短），成本也压得很低。把它设成默认模型，遇到真需要深度思考的再临时切 <code>claude-sonnet-4-6</code>。</p>
+<p><strong>别在手机上跑超长上下文。</strong> 大段贴代码、几万字长文分析这种活留给电脑。移动端塞太长既慢又费 token，体验也不好。</p>
+<p><strong>善用 Prompt Cache。</strong> 如果你有固定的系统提示词（比如"你是我的中文润色助手，只输出改后的文字"），KingFlow 走官方协议、缓存是完整透传的，重复前缀能省下不少费用，长期用下来这块省得挺明显。</p>
+<p><strong>关掉不必要的流式动画/语音朗读</strong>，纯文字问答更省电，地铁里也更快出结果。</p>
+<h2>五、为什么用 KingFlow</h2>
+<p>移动端选中转，我最看重三点，正好都能对上：</p>
+<ul>
+<li><strong>国内直连</strong>：用的是国内节点，手机上不用挂代理，首字延迟通常在一两秒到几秒之间，比自己挂代理绕美国/日本节点动辄几十秒稳太多，地铁里信号差也不容易断。</li>
+<li><strong>一个 Key 多模型</strong>：<code>claude-haiku-4-5</code>、<code>claude-sonnet-4-6</code>、<code>claude-opus-4-8</code> 之间随手切，不用维护多套配置；哪天想在手机上试试别的模型，改个 model 参数就行。</li>
+<li><strong>走官方协议不掉包、用量透明</strong>：它是标准的官方 <code>/v1/messages</code> 协议转发，不是逆向那种，稳定性好；后台能查余额、日志、token 明细，花了多少一目了然，人民币小额就能充，先测后充没压力。</li>
+</ul>
+<p>对我来说，手机端要的就是"打开即用、不折腾、别偷偷降级"，这几条基本覆盖了。</p>
+<h2>六、FAQ</h2>
+<p><strong>Q1：OpenCat 里到底选 Anthropic 兼容还是 OpenAI 兼容？</strong>
+优先选 Anthropic 兼容、Base URL 填 <code>https://www.kingflow.ai/v1</code>，对 Claude 模型最省事。如果你的版本没有 Anthropic 选项，用 OpenAI 兼容也能跑，同样填这个地址加你的 Key，模型名照样写 <code>claude-sonnet-4-6</code>。</p>
+<p><strong>Q2：手机上要不要开代理/VPN？</strong>
+不用。KingFlow 是国内节点直连，正常网络就能访问，反而建议关掉全局代理，省电又稳定。</p>
+<p><strong>Q3：一个 API Key 能同时在手机和电脑上用吗？</strong>
+可以。同一个 Key 在 OpenCat、电脑客户端上都能填，用量会合并统计在后台，方便对账。要分开算账就多建几个 Key。</p>
+<p><strong>Q4：手机端老是超时或响应慢怎么办？</strong>
+先把默认模型换成 <code>claude-haiku-4-5</code> 看是否变快；再检查是不是无意中开了代理导致绕路；还慢就缩短一下你发的内容长度。移动端不适合长上下文，短问快答体验最好。</p>
+<hr />
+<p>配完这一套，手机就成了随身的 Claude 终端：地铁上问报错、排队时润色文案、睡前查个概念，秒回不卡。不用海外卡、不用挂代理，装个 OpenCat 填三行就完事。有了 API Key 之后，把 <code>https://www.kingflow.ai/v1</code> 记在心里，走到哪台设备都能接上。</p>
+</article>
+</main>
+<footer class="site-footer">
+  <p><strong>KingFlow</strong> · 国内直连、稳定低延迟的 Claude / GPT API 中转平台</p>
+  <p>官网：<a href="https://www.kingflow.ai" rel="noopener">www.kingflow.ai</a> ｜ 支持 Claude Code · OpenAI Codex · 全系 Claude / GPT 模型</p>
+  <p class="muted">© 2026 KingFlow. 本站为 KingFlow 中转方案与配置教程合集。</p>
+</footer>
+</body>
+</html>

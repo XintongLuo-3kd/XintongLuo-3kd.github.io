@@ -4,8 +4,17 @@
   "kf": "https://www.kingflow.ai",
   "google_site_verification": "",
   "pages": [
-    { "slug": "", "nav": "首页",
+    {
+      "slug": "",
+      "nav": "首页",
       "title": "KingFlow｜国内 Claude / GPT API 加速中转平台",
-      "desc": "KingFlow 国内直连、低延迟的 AI API 中转，支持 Claude Code、OpenAI Codex 与 GPT/Claude/Gemini 多模型，一行配置即用。接入指南与配置教程合集。" }
+      "desc": "KingFlow 国内直连、低延迟的 AI API 中转，支持 Claude Code、OpenAI Codex 与 GPT/Claude/Gemini 多模型，一行配置即用。接入指南与配置教程合集。"
+    },
+    {
+      "slug": "opencat-mobile-claude-proxy",
+      "nav": "手机接入",
+      "title": "手机上用 Claude：OpenCat 接入中转 API 教程 | KingFlow",
+      "desc": "手机上用 Claude：OpenCat 接入中转 API 教程。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。"
+    }
   ]
 }
