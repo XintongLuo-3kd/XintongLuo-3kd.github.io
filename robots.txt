@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://XintongLuo-3kd.github.io/sitemap.xml
