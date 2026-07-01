@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude 中转流式输出与 Function Calling 实战 | KingFlow</title>
+<meta name="description" content="Claude 中转流式输出与 Function Calling 实战。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。">
+<link rel="canonical" href="https://XintongLuo-3kd.github.io/claude-streaming-function-proxy/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Claude 中转流式输出与 Function Calling 实战 | KingFlow">
+<meta property="og:description" content="Claude 中转流式输出与 Function Calling 实战。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。">
+<meta property="og:url" content="https://XintongLuo-3kd.github.io/claude-streaming-function-proxy/">
+<meta property="og:site_name" content="KingFlow">
+<meta property="og:image" content="https://www.kingflow.ai/logo.png">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="/">King<span>Flow</span></a>
+  <nav class="topnav"><a href="/">首页</a>
+<a href="/opencat-mobile-claude-proxy/">手机接入</a>
+<a href="/claude-streaming-function-proxy/" class="active">流式FC</a></nav>
+  <a class="cta" href="https://www.kingflow.ai" rel="noopener">前往官网 →</a>
+</header>
+<main>
+<article class="post">
+<h1>Claude 中转流式输出与 Function Calling 实战</h1>
+<div align="center">
+<h3>KingFlow · 国内直连 AI API 中转</h3>
+<a href="https://www.kingflow.ai"><img src="https://img.shields.io/badge/官网-www.kingflow.ai-FF6B35" alt="KingFlow"></a>
+</div>
+
+<p>写这篇之前我踩过不少坑：把中转 Base URL 一换，普通对话跑得好好的，一开 <code>stream=True</code> 就卡住不吐字，或者一上 <code>tools</code> 参数直接 400。后来才明白，中转站能不能"官方协议完整透传"，流式和工具调用是两块最容易露馅的试金石。这篇就用能直接跑的代码，把这两件事讲透。</p>
+<h2>一、流式为什么重要，中转要能透传 SSE</h2>
+<p>先说流式（streaming）到底解决什么问题。</p>
+<p>你让模型写一段两三百字的回复，非流式模式下，客户端要等模型把整段生成完、服务端一次性返回，用户盯着转圈可能得等好几秒甚至十几秒。而流式是模型每生成几个 token 就往回推一次，前端能像打字机一样逐字显示。对用户体验的差别是决定性的：</p>
+<ul>
+<li><strong>首字延迟（TTFT）体感大幅下降</strong>——用户看到第一个字开始跳出来，就觉得"它在干活了",焦虑感立刻消失；</li>
+<li><strong>长回复不再是黑盒</strong>——生成一大段代码或文章时，能边出边看，不用赌最后一口气；</li>
+<li><strong>可随时打断</strong>——发现方向不对，中途就能停，省 token。</li>
+</ul>
+<p>技术上，Claude 的流式走的是 <strong>SSE（Server-Sent Events）</strong>，<code>Content-Type: text/event-stream</code>，服务端一条条 <code>event:</code> / <code>data:</code> 往下推，连接保持不关。</p>
+<p><strong>关键点来了：中转站必须"透传"这个 SSE 流，而不是在自己后端把整段收完再一次性返回。</strong> 有些实现图省事，内部等 Claude 全部生成完再吐给你，客户端设了 <code>stream=True</code> 却毫无打字机效果——这就是假流式。判断方法很简单：开流式发一个长回复请求，掐秒表看第一个 chunk 什么时候到。如果和非流式差不多时间才开始出字，那它没真透传。KingFlow 这类走官方 <code>/v1/messages</code> 协议的中转，SSE 是原样透传的，首字通常一两秒就开始跳。</p>
+<h2>二、流式代码示例（Python）</h2>
+<p>直接上能跑的。用官方 <code>anthropic</code> SDK，只改 <code>base_url</code> 指向中转端点即可：</p>
+<pre><code class="language-python">from anthropic import Anthropic
+
+client = Anthropic(
+    api_key=&quot;你的_KingFlow_Key&quot;,
+    base_url=&quot;https://www.kingflow.ai/v1&quot;,
+)
+
+with client.messages.stream(
+    model=&quot;claude-sonnet-4-6&quot;,
+    max_tokens=1024,
+    messages=[
+        {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;用三段话讲讲流式输出的原理&quot;}
+    ],
+) as stream:
+    for text in stream.text_stream:
+        print(text, end=&quot;&quot;, flush=True)
+    print()
+
+    # 流结束后可以拿到完整的最终消息对象
+    final = stream.get_final_message()
+    print(&quot;\n用量：&quot;, final.usage)
+</code></pre>
+<p><code>stream.text_stream</code> 是 SDK 帮你封装好的文本增量迭代器，<code>end="", flush=True</code> 保证逐字打到终端上。</p>
+<p>如果你想自己处理原始事件（比如做前端 SSE 转发），可以遍历事件流，按类型分发：</p>
+<pre><code class="language-python">with client.messages.stream(
+    model=&quot;claude-sonnet-4-6&quot;,
+    max_tokens=1024,
+    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;你好&quot;}],
+) as stream:
+    for event in stream:
+        if event.type == &quot;content_block_delta&quot;:
+            # 文本增量在这里
+            if event.delta.type == &quot;text_delta&quot;:
+                print(event.delta.text, end=&quot;&quot;, flush=True)
+        elif event.type == &quot;message_stop&quot;:
+            print(&quot;\n[结束]&quot;)
+</code></pre>
+<p>这里几个事件类型值得记：<code>message_start</code>（消息开始，带初始 usage）、<code>content_block_delta</code>（内容增量，文本或工具参数都走这个）、<code>message_delta</code>（携带 stop_reason 等）、<code>message_stop</code>（收尾）。做过一次原始事件处理，你对后面工具调用的流式就不会陌生。</p>
+<h2>三、Function Calling / 工具调用代码示例</h2>
+<p>工具调用（Function Calling）是让模型不只是聊天，而是能"决定调用你提供的函数"。你在请求里用 <code>tools</code> 声明有哪些工具、每个工具的入参 schema，模型判断需要时就返回一个 <code>tool_use</code> 块，把参数填好交给你，你执行完再把结果喂回去。</p>
+<p>一个完整的天气查询例子：</p>
+<pre><code class="language-python">from anthropic import Anthropic
+
+client = Anthropic(
+    api_key=&quot;你的_KingFlow_Key&quot;,
+    base_url=&quot;https://www.kingflow.ai/v1&quot;,
+)
+
+tools = [
+    {
+        &quot;name&quot;: &quot;get_weather&quot;,
+        &quot;description&quot;: &quot;查询指定城市的实时天气&quot;,
+        &quot;input_schema&quot;: {
+            &quot;type&quot;: &quot;object&quot;,
+            &quot;properties&quot;: {
+                &quot;city&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;description&quot;: &quot;城市名，如 北京&quot;}
+            },
+            &quot;required&quot;: [&quot;city&quot;],
+        },
+    }
+]
+
+messages = [{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;上海现在天气怎么样？&quot;}]
+
+resp = client.messages.create(
+    model=&quot;claude-sonnet-4-6&quot;,
+    max_tokens=1024,
+    tools=tools,
+    messages=messages,
+)
+
+# 模型决定调用工具时，stop_reason 会是 &quot;tool_use&quot;
+if resp.stop_reason == &quot;tool_use&quot;:
+    # 先把模型这一轮（含 tool_use 块）追加进对话历史
+    messages.append({&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: resp.content})
+
+    for block in resp.content:
+        if block.type == &quot;tool_use&quot;:
+            print(&quot;模型要调用：&quot;, block.name, block.input)
+            # 这里换成你真正的函数
+            result = f&quot;{block.input['city']}：晴，28℃&quot;
+            # 把工具结果作为 tool_result 回传，注意 tool_use_id 要对上
+            messages.append({
+                &quot;role&quot;: &quot;user&quot;,
+                &quot;content&quot;: [{
+                    &quot;type&quot;: &quot;tool_result&quot;,
+                    &quot;tool_use_id&quot;: block.id,
+                    &quot;content&quot;: result,
+                }],
+            })
+
+    # 再请求一次，模型拿到结果后生成自然语言回复
+    final = client.messages.create(
+        model=&quot;claude-sonnet-4-6&quot;,
+        max_tokens=1024,
+        tools=tools,
+        messages=messages,
+    )
+    print(final.content[0].text)
+</code></pre>
+<p>几个容易翻车的细节：</p>
+<ol>
+<li><strong><code>tool_use_id</code> 必须原样回传</strong>——<code>tool_result</code> 里的 id 要和模型返回的 <code>tool_use</code> 块 id 完全一致，对不上模型就不认。</li>
+<li><strong>assistant 这一轮要完整追加</strong>——包含 <code>tool_use</code> 块的整条 assistant 消息要进历史，不能只塞工具结果。</li>
+<li><strong>工具调用也能流式</strong>——工具的参数是逐段生成的，在流里表现为 <code>input_json_delta</code>，SDK 的 <code>stream</code> 上下文里也能拿到，长参数场景可以边收边拼。</li>
+</ol>
+<h2>四、中转选型：这两块最容易露馅</h2>
+<p>同样是"支持 Claude"，不同中转在流式和工具调用上的完成度差很多。选的时候重点验这几条：</p>
+<ul>
+<li><strong>SSE 是不是真透传</strong>：前面说的掐秒表法，长回复看首字何时到。假流式一试便知。</li>
+<li><strong>工具调用是否完整支持</strong>：有些中转对 <code>tools</code> 参数支持不全，多工具、并行工具调用、或者工具流式增量就出问题。拿上面那段代码跑一遍最实在。</li>
+<li><strong>是否走官方协议而非逆向</strong>：走官方 <code>/v1/messages</code> 协议的，Anthropic 一更新字段（比如新的事件类型、新的 stop_reason）不容易挂；逆向反代某些客户端的，官方一动就可能集体翻车。</li>
+<li><strong>模型是否保真</strong>：别拿小模型冒充你请求的型号，工具调用对模型能力敏感，掉包了工具选择质量立刻下降。</li>
+</ul>
+<p>下面这张表是我自己选型时的对照维度：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>官方直连</th>
+<th>部分野中转</th>
+<th>走官方协议的中转（如 KingFlow）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SSE 流式透传</td>
+<td>原生</td>
+<td>时有假流式</td>
+<td>原样透传</td>
+</tr>
+<tr>
+<td>Function Calling</td>
+<td>完整</td>
+<td>支持参差</td>
+<td>完整支持</td>
+</tr>
+<tr>
+<td>首字延迟(国内)</td>
+<td>受网络/风控影响</td>
+<td>不稳定</td>
+<td>通常一两秒起</td>
+</tr>
+<tr>
+<td>协议随官方更新</td>
+<td>天然同步</td>
+<td>逆向易挂</td>
+<td>跟随官方协议</td>
+</tr>
+<tr>
+<td>国内支付/对账</td>
+<td>门槛高</td>
+<td>看运气</td>
+<td>后台可查用量</td>
+</tr>
+</tbody>
+</table>
+<h2>五、用 KingFlow 跑流式 + 工具调用</h2>
+<p>上面所有代码，我都是把 <code>base_url</code> 指到 <code>https://www.kingflow.ai/v1</code>、填上 Key 直接跑通的。对开发者来说省心的地方在于：</p>
+<ul>
+<li><strong>流式和 Function Calling、Vision 都支持</strong>，本文两段代码原样能用，不用为中转改业务逻辑；</li>
+<li><strong>走官方 <code>/v1/messages</code> 协议</strong>，不是逆向反代，流式事件类型和工具调用字段跟官方一致，SDK 不用打补丁；</li>
+<li><strong>一个 Key 多模型</strong>，<code>model</code> 从 <code>claude-sonnet-4-6</code> 换成 <code>claude-opus-4-8</code>（旗舰、适合大重构）或 <code>claude-haiku-4-5</code>（高频低成本）只改一个参数；</li>
+<li><strong>国内直连</strong>，首字延迟通常在一两秒这个量级，长连接的流式不容易被中途掐断；</li>
+<li><strong>后台能查用量和调用明细</strong>，倍率透明、方便对账；新人注册一般送额度，可以先拿上面的代码测通再决定充值。</li>
+</ul>
+<p>鉴权就是标准两件套：<code>ANTHROPIC_AUTH_TOKEN</code> 放 Key，<code>ANTHROPIC_BASE_URL</code> 指向端点，Claude Code、Cursor 里同理配一下就能接管。</p>
+<h2>六、FAQ</h2>
+<p><strong>Q1：中转开了 <code>stream=True</code> 却没有打字机效果，怎么回事？</strong>
+大概率是中转没真透传 SSE，在后端收完整段才返回。用长回复请求掐秒表验第一个 chunk 到达时间，和非流式一比就清楚。走官方协议原样透传的中转不会有这问题。</p>
+<p><strong>Q2：工具调用返回后模型不理我的结果？</strong>
+检查 <code>tool_result</code> 里的 <code>tool_use_id</code> 是否和模型返回的 <code>tool_use</code> 块 id 一致，以及包含 <code>tool_use</code> 的那条 assistant 消息有没有完整追加进 <code>messages</code>。这两点是新手最常漏的。</p>
+<p><strong>Q3：流式模式下能用 Function Calling 吗？</strong>
+可以。工具的参数在流里以 <code>input_json_delta</code> 逐段返回，用 SDK 的 <code>stream</code> 上下文遍历事件即可边收边拼，长参数场景尤其有用。</p>
+<p><strong>Q4：换成 KingFlow 后，代码要大改吗？</strong>
+基本不用。核心就是把 <code>base_url</code> 指到 <code>https://www.kingflow.ai/v1</code>、Key 换成中转的 Key，业务逻辑、SDK 调用方式、流式和工具调用的处理代码全都照旧。改模型也只是换 <code>model</code> 参数一个字段。</p>
+</article>
+</main>
+<footer class="site-footer">
+  <p><strong>KingFlow</strong> · 国内直连、稳定低延迟的 Claude / GPT API 中转平台</p>
+  <p>官网：<a href="https://www.kingflow.ai" rel="noopener">www.kingflow.ai</a> ｜ 支持 Claude Code · OpenAI Codex · 全系 Claude / GPT 模型</p>
+  <p class="muted">© 2026 KingFlow. 本站为 KingFlow 中转方案与配置教程合集。</p>
+</footer>
+</body>
+</html>

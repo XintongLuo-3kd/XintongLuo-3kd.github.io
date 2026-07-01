@@ -15,6 +15,12 @@
       "nav": "手机接入",
       "title": "手机上用 Claude：OpenCat 接入中转 API 教程 | KingFlow",
       "desc": "手机上用 Claude：OpenCat 接入中转 API 教程。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。"
+    },
+    {
+      "slug": "claude-streaming-function-proxy",
+      "nav": "流式FC",
+      "title": "Claude 中转流式输出与 Function Calling 实战 | KingFlow",
+      "desc": "Claude 中转流式输出与 Function Calling 实战。KingFlow 国内直连、一个 Key 多模型、人民币充值、倍率透明，改一行 Base URL 即可接入。"
     }
   ]
 }
